@@ -1,0 +1,7 @@
+{
+  "name": "video-engine",
+  "private": true,
+  "description": "Frame-exact three.js scenes rendered to video with a headless browser",
+  "scripts": { "render": "node render.cjs" },
+  "dependencies": { "three": "^0.184.0" }
+}

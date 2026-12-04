@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script>
+</head><body>
+<div id="head">Same chip. Bigger disc.</div>
+<div id="sub"></div>
+<div id="foot">Illustrative geometry: identical squares that fit entirely on each disc. Not a product drawing.</div>
+<script type="module">
+// Toy model: why a disc twice as wide holds MORE than four times the chips.
+// Three discs drop onto the table, fill with identical squares, and count up.
+import * as THREE from 'three';
+import { C, makeStage, installCSS, inkEdges, card, pin, easeOut, easeInOut, span } from '../lib/style.js';
+installCSS();
+const { renderer, scene, cam } = makeStage();
+
+const DIE = 9, GAP = 1.2;                       // one fixed square size, in millimetres
+const dieGeo = new THREE.BoxGeometry(DIE, 1.4, DIE), dieMat = card(C.blue);
+
+function wafer(diameter, x, name) {
+  const R = diameter / 2, grp = new THREE.Group(); grp.position.x = x; scene.add(grp);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 9, 160), card(C.metal, { roughness: 0.55, metalness: 0.25 }));
+  disc.position.y = 4.5; disc.castShadow = true; disc.receiveShadow = true; inkEdges(disc, 40); grp.add(disc);
+  const dies = [], pitch = DIE + GAP, n = Math.ceil(R / pitch) + 1;
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const cx = i * pitch, cz = j * pitch;
+    if (Math.hypot(Math.abs(cx) + DIE / 2, Math.abs(cz) + DIE / 2) > R - 1.5) continue;   // must fit entirely
+    const d = new THREE.Mesh(dieGeo, dieMat); d.position.set(cx, 9.7, cz); d.castShadow = true; d.visible = false;
+    grp.add(d); dies.push(d);
+  }
+  dies.sort((a, b) => (a.position.z - b.position.z) || (a.position.x - b.position.x));  // laid down row by row
+  const tag = pin(`<b>${name}</b><i></i>`); tag.at.set(x, 0, R + 16);
+  return { grp, dies, tag, num: tag.el.querySelector('i'), shown: -1 };
+}
+const wafers = [wafer(76, -300, '3-inch'), wafer(150, -130, '6-inch'), wafer(300, 170, '12-inch')];
+const FILL = [[2.2, 1.0], [3.4, 1.6], [5.2, 2.2]];   // [start, duration] of each disc filling, seconds
+const sub = document.getElementById('sub');
+sub.textContent = `Twice the width, ${(wafers[1].dies.length / wafers[0].dies.length).toFixed(1)} times the squares.`;
+
+window.DURATION = 9;
+window.renderFrame = (t) => {
+  const a = easeInOut(t / window.DURATION);          // slow push-in with a slight orbit
+  const ang = -0.16 + a * 0.22, dist = 900 - a * 90;
+  cam.position.set(Math.sin(ang) * dist * 0.5 - 20, 700 - a * 40, Math.cos(ang) * dist * 0.62 + 60);
+  cam.lookAt(-30, 0, 30); cam.updateMatrixWorld();
+  wafers.forEach((w, i) => {
+    const drop = easeOut(span(t, 0.3 + i * 0.5, 0.7));
+    w.grp.position.y = (1 - drop) * 420; w.grp.visible = drop > 0;
+    const shown = Math.round(span(t, FILL[i][0], FILL[i][1]) * w.dies.length);
+    if (shown !== w.shown) { w.dies.forEach((d, k) => { d.visible = k < shown; }); w.num.textContent = shown || ''; w.shown = shown; }
+    w.tag.place(cam); w.tag.el.style.opacity = drop;
+  });
+  sub.style.opacity = easeOut(span(t, 5.4, 0.6));
+  renderer.render(scene, cam);
+};
+window.renderFrame(0); window.READY = true;
+</script></body></html>
