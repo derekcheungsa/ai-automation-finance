@@ -1,0 +1,63 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script>
+<style>#head{max-width:760px;line-height:1.08}#sub{top:270px;max-width:760px}</style>
+</head><body>
+<div id="head">One share of Coherent, last quarter.</div>
+<div id="sub">Earned $2.09. Burned $4.30.</div>
+<div id="foot">Sources: Coherent first-quarter fiscal 2027 release, 4 Nov 2026; broker daily closing prices.</div>
+<script type="module">
+// Cold open: a receipt for one share. Earnings print in green, cash burn in red, then the four falls after earnings reports.
+import * as THREE from 'three';
+import { C, makeStage, installCSS, inkEdges, easeOut, easeInOut, span, lerp } from '../lib/style.js';
+installCSS();
+const { renderer, scene, cam } = makeStage();
+const RW = 360, RH = 600, K = 4;                       // receipt size in mm, canvas pixels per mm
+const cv = document.createElement('canvas'); cv.width = RW * K; cv.height = RH * K; const g = cv.getContext('2d');
+const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
+const slip = new THREE.Mesh(new THREE.BoxGeometry(RW, 2, RH), [0, 1, 2, 3, 4, 5].map(i => new THREE.MeshStandardMaterial(i === 2 ? { map: tex, roughness: 1 } : { color: C.white, roughness: 1 })));
+slip.castShadow = true; slip.rotation.y = -0.05; inkEdges(slip, 30, C.ink, 0.35); scene.add(slip);
+
+const FALLS = [0.8, 7.4, 8.0, 13.0], MONO = "'Courier New', 'Liberation Mono', monospace";
+const text = (s, x, y, size, col, align = 'left', bold = false, a = 1) => { g.globalAlpha = a; g.fillStyle = col; g.textAlign = align; g.font = `${bold ? '700 ' : ''}${size}px ${MONO}`; g.fillText(s, x, y); g.globalAlpha = 1; };
+const dash = (y, a) => { g.globalAlpha = a; g.strokeStyle = C.inkSoft; g.lineWidth = 3; g.setLineDash([16, 12]); g.beginPath(); g.moveTo(90, y); g.lineTo(1350, y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; };
+function draw(t) {
+  const on = (t0) => span(t, t0, 0.25);
+  g.fillStyle = C.white; g.fillRect(0, 0, cv.width, cv.height);
+  text('COHERENT CORP', 720, 170, 84, C.ink, 'center', true, on(1.2));
+  text('1 share of COHR', 720, 250, 50, C.ink, 'center', false, on(1.5));
+  text('quarter ended Sept 2026', 720, 312, 44, C.inkSoft, 'center', false, on(1.7));
+  dash(370, on(1.9));
+  text('EARNED', 90, 500, 62, C.ink, 'left', false, on(2.5));
+  text('+$2.09', 1350, 508, 112, C.green, 'right', true, on(2.8));
+  text('adjusted; official (GAAP) $1.90', 1350, 572, 38, C.inkSoft, 'right', false, on(3.2));
+  dash(640, on(4.6));
+  if (t > 12) { g.fillStyle = C.red; g.globalAlpha = 0.07 + 0.07 * Math.sin((t - 12) * 5); g.fillRect(60, 670, 1320, 390); g.globalAlpha = 1; }
+  text('CASH FROM THE BUSINESS', 90, 750, 52, C.ink, 'left', false, on(5.0));
+  text('MINUS FACTORY SPENDING', 90, 812, 52, C.ink, 'left', false, on(5.3));
+  text('−$4.30', 1350, 950, 132, C.red, 'right', true, on(5.9));
+  text('(−$92.7M − $775.5M) ÷ 202.0M shares', 1350, 1020, 38, C.inkSoft, 'right', false, on(6.4));
+  dash(1100, on(8.4));
+  text('SHARE PRICE, DAY AFTER EACH', 90, 1200, 48, C.ink, 'left', false, on(8.7));
+  text('OF THE LAST 4 EARNINGS REPORTS', 90, 1258, 48, C.ink, 'left', false, on(8.9));
+  g.globalAlpha = on(9.1); g.fillStyle = C.ink; g.fillRect(90, 1330, 1260, 4); g.globalAlpha = 1;
+  FALLS.forEach((f, i) => {
+    const grow = easeOut(span(t, 9.4 + i * 0.6, 0.5)), x = 150 + i * 310, h = f * 42 * grow;
+    g.fillStyle = C.red; g.fillRect(x, 1334, 210, h);
+    text('−' + f.toFixed(1) + '%', x + 105, 1334 + h + 70, 60, C.red, 'center', true, grow);
+  });
+  dash(2180, on(11.6)); text('* * *', 720, 2280, 56, C.inkSoft, 'center', false, on(11.6));
+  tex.needsUpdate = true;
+}
+const sub = document.getElementById('sub');
+window.DURATION = 16;
+window.renderFrame = (t) => {
+  draw(t);
+  const drop = easeOut(span(t, 0.2, 0.8)); slip.position.set(270, 1 + (1 - drop) * 500, 10); slip.visible = drop > 0;
+  const a = easeInOut(t / window.DURATION);
+  cam.position.set(lerp(40, 60, a), lerp(1560, 1500, a), lerp(330, 290, a)); cam.lookAt(lerp(40, 60, a), 0, 0); cam.updateMatrixWorld();
+  sub.style.opacity = easeOut(span(t, 6.6, 0.6));
+  renderer.render(scene, cam);
+};
+window.renderFrame(0); window.READY = true;
+</script></body></html>

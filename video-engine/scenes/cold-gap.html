@@ -1,0 +1,43 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script>
+<style>#zoom{position:absolute;right:110px;top:92px;font-size:56px;color:#2c5a99;font-variant-numeric:tabular-nums}</style>
+</head><body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<div id="head">Turning electricity into light</div>
+<div id="sub">Tens of thousands of times worse.</div>
+<div id="zoom"></div>
+<div id="foot">Drawn at 60,000 to 1: rate of light emission, silicon against gallium arsenide. Figure from one educational source; to be confirmed against a primary source.</div>
+<script type="module">
+// Cold open: one tall bar for a crystal that glows; the camera zooms into the baseline until silicon's bar becomes visible.
+import { C, W, H, paperTexture, installCSS, easeOut, easeInOut, span } from '../lib/style.js';
+installCSS();
+const g = document.getElementById('cv').getContext('2d'), paper = paperTexture(2048, 11).image;
+const RATIO = 60000, BASE = 850, FULL = 560, MAXZ = 4200;
+const zoomEl = document.getElementById('zoom'), sub = document.getElementById('sub');
+const bars = [{ x: 520, w: 260, col: C.light, name: 'a crystal that glows', small: 'gallium arsenide', h: 1 }, { x: 1140, w: 260, col: C.metal, name: 'silicon', small: '', h: 1 / RATIO }];
+
+window.DURATION = 10;
+window.renderFrame = (t) => {
+  const z = Math.pow(MAXZ, easeInOut(span(t, 2.2, 5.2)));
+  g.drawImage(paper, 0, 0, W, W, 0, 0, W, W);
+  // Guide lines at each tenth of the tall bar, sweeping upward as we zoom.
+  g.font = '26px Georgia'; g.textAlign = 'left';
+  for (let k = 0; k <= 5; k++) {
+    const y = BASE - FULL * z / Math.pow(10, k); if (y < 250 || y > BASE - 6) continue;
+    g.strokeStyle = 'rgba(38,35,32,0.28)'; g.lineWidth = 2; g.setLineDash([10, 10]); g.beginPath(); g.moveTo(440, y); g.lineTo(1480, y); g.stroke(); g.setLineDash([]);
+    g.fillStyle = C.inkSoft; g.fillText(k ? '1/' + Math.pow(10, k).toLocaleString('en-US') : 'full height', 1500, y + 9);
+  }
+  for (const b of bars) {
+    const grow = easeOut(span(t, 0.4, 1.2)), h = FULL * z * b.h * grow, top = Math.max(250, BASE - h);
+    if (h >= 0.6) { g.fillStyle = b.col; g.fillRect(b.x, top, b.w, BASE - top); g.strokeStyle = C.ink; g.lineWidth = 3; g.strokeRect(b.x, top, b.w, BASE - top + 2); }
+    if (BASE - h < 250) { g.fillStyle = C.paper; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(b.x - 4 + i * 45, 248); g.lineTo(b.x + 20 + i * 45, 268); g.lineTo(b.x + 42 + i * 45, 248); g.fill(); } }  // torn top: the bar runs off the page
+    g.fillStyle = C.ink; g.textAlign = 'center'; g.font = '700 40px Georgia'; g.fillText(b.name, b.x + b.w / 2, BASE + 62);
+    g.fillStyle = C.inkSoft; g.font = '28px Georgia'; g.fillText(b.small, b.x + b.w / 2, BASE + 102);
+  }
+  g.strokeStyle = C.ink; g.lineWidth = 4; g.beginPath(); g.moveTo(400, BASE); g.lineTo(1500, BASE); g.stroke();
+  zoomEl.textContent = z > 1.05 ? 'zoom ×' + Math.round(z).toLocaleString('en-US') : '';
+  sub.style.opacity = easeOut(span(t, 7.8, 0.6));
+};
+window.renderFrame(0); window.READY = true;
+</script></body></html>

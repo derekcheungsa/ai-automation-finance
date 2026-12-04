@@ -1,0 +1,101 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script>
+<style>.pin b{font-size:36px}.pin i{font-size:64px}.axis{font-style:italic}.pin span{display:block;font-size:24px;color:#7d7365}</style>
+</head><body>
+<div id="head">Same marbles. Same drop.</div>
+<div id="sub">Only one of them makes light.</div>
+<div id="foot">A toy model, not to scale. Light is emitted in nanoseconds in gallium arsenide, milliseconds in silicon.</div>
+<script type="module">
+// Toy 2, the two valleys: why one crystal glows and silicon does not.
+// Up the board is energy, across the board is momentum. A marble (an electron) sits in an upper valley above an empty spot.
+// Board A: the empty spot is straight below, so every drop makes a flash. Board B: it is off to one side, so the marble
+// needs a sideways knock at the right moment; the knock comes late and the energy leaks away as heat.
+import * as THREE from 'three';
+import { C, makeStage, installCSS, inkEdges, card, pin, halo, lerp, clamp01, easeOut, easeInOut, span } from '../lib/style.js';
+installCSS();
+const { renderer, scene, cam } = makeStage();
+
+const VALLEY = [-80, 110], HEAT = [-185, -150], BULB = [180, 150];     // board coordinates: [across, up]
+const curve = (pts, r = 4.5, col = C.ink) => {
+  const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([u, v]) => new THREE.Vector3(u, 9, -v))), 60, r, 8), card(col)); return m;
+};
+function board(cx, name, socketU, glows) {
+  const grp = new THREE.Group(); grp.position.set(cx, 0, 40); scene.add(grp);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(520, 8, 410), card(C.white)); base.position.y = 4; base.castShadow = base.receiveShadow = true; inkEdges(base); grp.add(base);
+  const P = (u, v, y = 0) => new THREE.Vector3(u, y, -v), SOCKET = [socketU, -105];
+  const valley = []; for (let s = -58; s <= 58; s += 4) valley.push([VALLEY[0] + s, VALLEY[1] - 22 + s * s / 60]); grp.add(curve(valley));
+  const cup = []; for (let s = -32; s <= 32; s += 4) cup.push([SOCKET[0] + s, SOCKET[1] - 24 + s * s / 26]); grp.add(curve(cup, 4.5, C.blue));
+  const hole = new THREE.Mesh(new THREE.TorusGeometry(16, 2, 8, 40), card(C.blue)); hole.rotation.x = Math.PI / 2; hole.position.copy(P(SOCKET[0], SOCKET[1], 9)); grp.add(hole);
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(96, 10, 44), card(C.paperDark)); tray.position.copy(P(HEAT[0], HEAT[1] - 8, 9)); inkEdges(tray); grp.add(tray);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(27, 32, 16), new THREE.MeshStandardMaterial({ color: '#d8d2c2', roughness: 0.4 })); lamp.position.copy(P(BULB[0], BULB[1], 34)); lamp.castShadow = true; grp.add(lamp);
+  const glow = halo(C.light, 230); glow.position.copy(lamp.position); glow.position.y += 30; grp.add(glow);
+  const marble = new THREE.Mesh(new THREE.SphereGeometry(15, 32, 16), new THREE.MeshStandardMaterial({ color: C.blue, roughness: 0.35 })); marble.castShadow = true; grp.add(marble);
+  const photon = new THREE.Mesh(new THREE.SphereGeometry(8, 16, 8), new THREE.MeshBasicMaterial({ color: C.light })); photon.add(halo(C.light, 70)); grp.add(photon);
+  const W2 = (u, v) => new THREE.Vector3(cx + u, 12, 40 - v);
+  const title = pin(`<b>${name}</b>`); title.at.copy(W2(0, -212));
+  const count = pin('<i>0</i><span>flashes</span>'); count.at.copy(W2(BULB[0], BULB[1] - 28)); const num = count.el.querySelector('i');
+  const tags = [['heat', HEAT[0], HEAT[1] - 40], ['empty spot', SOCKET[0], SOCKET[1] - 48], ['electron', VALLEY[0], VALLEY[1] + 62]].map(([s, u, v]) => { const p = pin(s, 'tag'); p.at.copy(W2(u, v)); return p; });
+  const b = { grp, P, SOCKET, lamp, glow, marble, photon, num, pins: [title, count, ...tags], glows, tray };
+  if (!glows) {   // silicon only: the sideways route, and the hammer that would provide the knock
+    for (let i = 0; i < 6; i++) { const d = new THREE.Mesh(new THREE.BoxGeometry(16, 2, 4), card(C.inkSoft)); d.position.copy(P(-40 + i * 27, VALLEY[1] - 8, 9)); grp.add(d); }
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(8, 18, 3), card(C.inkSoft)); tip.rotation.z = -Math.PI / 2; tip.position.copy(P(126, VALLEY[1] - 8, 9)); grp.add(tip);
+    const need = pin('needs a sideways knock', 'tag'); need.at.copy(W2(50, VALLEY[1] - 40)); b.pins.push(need);
+    const ham = new THREE.Group(); ham.position.copy(P(-190, 215, 16)); grp.add(ham);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(7, 7, 112), card(C.copper)); handle.position.z = 56; handle.castShadow = true; ham.add(handle);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(40, 18, 22), card(C.ink)); head.position.z = 112; head.castShadow = true; ham.add(head);
+    const vib = pin('vibration', 'tag'); vib.at.copy(W2(-222, 62)); b.pins.push(vib); b.ham = ham;
+  }
+  return b;
+}
+const A = board(-290, 'gallium arsenide', VALLEY[0], true), B = board(290, 'silicon', 110, false);
+const axE = pin('energy &uarr;', 'tag axis'), axM = pin('momentum &rarr;', 'tag axis'); axE.at.set(-590, 12, 40); axM.at.set(0, 12, -195);
+
+// Timeline, in seconds. Each entry: [board, start, length of one marble's turn, how many marbles].
+const RUNS = [[A, 4, 2.2, 5], [B, 15.5, 2.6, 5], [A, 29, 0.42, 15], [B, 29, 0.42, 15]];
+const lampOff = new THREE.Color('#d8d2c2'), lampOn = new THREE.Color(C.light);
+function turn(b, p) {                         // p = progress through one marble's turn, 0 to 1
+  const s = easeOut(clamp01(p / 0.12)) * (1 - clamp01((p - 0.9) / 0.1));
+  let u = VALLEY[0], v = VALLEY[1], flash = 0, ham = -0.55; b.photon.visible = false;
+  if (b.glows) {
+    const q = clamp01((p - 0.3) / 0.25); v = lerp(VALLEY[1], b.SOCKET[1], q * q);                    // straight down
+    const f = clamp01((p - 0.42) / 0.14);
+    if (p > 0.42 && f < 1) { b.photon.visible = true; b.photon.position.copy(b.P(lerp(VALLEY[0], BULB[0], f), lerp(10, BULB[1], f), 22)); }
+    flash = p > 0.56 ? Math.max(0, 1 - (p - 0.56) / 0.36) : 0;
+  } else {
+    const q = easeInOut(clamp01((p - 0.22) / 0.42));                                                 // leaks away to the heat tray
+    u = lerp(VALLEY[0], HEAT[0], q) + Math.sin(q * 16) * 9 * (1 - q); v = lerp(VALLEY[1], HEAT[1], q);
+    const h = clamp01((p - 0.68) / 0.2); ham = -0.55 + Math.sin(h * Math.PI) * 1.2;                  // the knock, too late
+  }
+  b.marble.position.copy(b.P(u, v, 8 + 15 * s)); b.marble.scale.setScalar(Math.max(0.001, s)); b.marble.visible = s > 0;
+  return { flash, ham };
+}
+const sub = document.getElementById('sub');
+window.DURATION = 38;
+window.renderFrame = (t) => {
+  const a = easeInOut(t / window.DURATION);
+  cam.position.set(0, lerp(1440, 1390, a), lerp(360, 400, a)); cam.lookAt(0, 0, lerp(14, 20, a)); cam.updateMatrixWorld();
+  for (const b of [A, B]) {
+    const drop = easeOut(span(t, b === A ? 0.3 : 0.7, 0.8)); b.grp.position.y = (1 - drop) * 480; b.grp.visible = drop > 0;
+    let lit = 0, state = { flash: 0, ham: -0.55 }, active = false;
+    for (const [rb, start, len, n] of RUNS) {
+      if (rb !== b) continue;
+      const k = Math.floor((t - start) / len);
+      if (b.glows) lit += Math.max(0, Math.min(n, Math.floor((t - start) / len - 0.56 + 1)));
+      if (k >= 0 && k < n) { state = turn(b, (t - start) / len - k); active = true; }
+    }
+    if (!active) {                              // between runs a marble waits in the valley
+      const wait = easeOut(span(t, 2.4, 0.5)); b.marble.visible = wait > 0 && t < 35.4; b.marble.scale.setScalar(Math.max(0.001, wait));
+      b.marble.position.copy(b.P(VALLEY[0], VALLEY[1], 8 + 15 * wait)); b.photon.visible = false;
+    }
+    b.lamp.material.color.copy(lampOff).lerp(lampOn, state.flash); b.lamp.material.emissive = lampOn.clone().multiplyScalar(state.flash * 0.9);
+    b.glow.material.opacity = state.flash;
+    if (b.ham) b.ham.rotation.y = state.ham;
+    b.num.textContent = lit; b.pins.forEach(p => { p.place(cam); p.el.style.opacity = drop; });
+  }
+  axE.place(cam); axM.place(cam);
+  sub.style.opacity = easeOut(span(t, 35.6, 0.6));
+  renderer.render(scene, cam);
+};
+window.renderFrame(0); window.READY = true;
+</script></body></html>

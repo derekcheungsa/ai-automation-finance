@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export const W = 1920, H = 1080;
 export const C = {
   paper: '#efe6d2', paperDark: '#d9cdb2', ink: '#262320', inkSoft: '#7d7365',
-  blue: '#2c5a99', blueLight: '#7fa3d1', red: '#d5352b', copper: '#c0703a', light: '#f6c445', metal: '#b9c0c6',
+  blue: '#2c5a99', blueLight: '#7fa3d1', red: '#d5352b', copper: '#c0703a', light: '#f6c445', metal: '#b9c0c6', green: '#2e7d4f', white: '#f9f5ea', pulse: '#ff8a2a',
 };
 
 // Deterministic pseudo-random numbers, so every render of a scene is identical.
@@ -76,6 +76,18 @@ export function pin(html, className = 'pin') {
   return { el, at, place(cam) { v.copy(at).project(cam); el.style.left = ((v.x + 1) / 2 * W) + 'px'; el.style.top = ((1 - v.y) / 2 * H) + 'px'; } };
 }
 
+// Soft round glow that always faces the camera (for bulbs, photons, the travelling bit).
+export function halo(color, size = 120) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grd.addColorStop(0, color); grd.addColorStop(0.35, color + 'aa'); grd.addColorStop(1, color + '00');
+  g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  sp.scale.set(size, size, 1); return sp;
+}
+
+export const lerp = (a, b, x) => a + (b - a) * x;
+
 // Base page styles shared by every scene.
 export const CSS = `
 html,body{margin:0;background:${C.paper};overflow:hidden;width:${W}px;height:${H}px}
@@ -84,6 +96,8 @@ body{font-family:Georgia,'Times New Roman',serif;color:${C.ink}}
 .pin{position:absolute;transform:translate(-50%,0);text-align:center;white-space:nowrap}
 .pin b{display:block;font-size:38px;font-weight:700}
 .pin i{display:block;font-style:normal;font-size:88px;line-height:1.05;color:${C.blue};font-variant-numeric:tabular-nums}
+.tag{position:absolute;transform:translate(-50%,-50%);font-size:27px;color:${C.inkSoft};white-space:nowrap}
+.tag.red{color:${C.red};font-weight:700;font-size:40px}
 #head{position:absolute;left:110px;top:76px;font-size:78px;font-weight:700;letter-spacing:-0.5px}
 #sub{position:absolute;left:110px;top:186px;font-size:46px;color:${C.red};opacity:0}
 #foot{position:absolute;left:110px;bottom:54px;font-size:25px;color:${C.inkSoft}}
