@@ -42,19 +42,19 @@ const stop = new THREE.Mesh(new THREE.BoxGeometry(7, 80, 7), card(C.red)); stop.
 const stopTag = pin('1 metre', 'tag red'); stopTag.at.set(X1, 130, 0);
 const sub = document.getElementById('sub');
 
-window.DURATION = 11;
+window.DURATION = 10.6;   // narration 12.3 s to 22.9 s
 window.renderFrame = (t) => {
-  const run = span(t, 1.4, 6.4), x = lerp(X0, X1, run);          // the bit's journey
+  const run = span(t, 3.1, 4.3), x = lerp(X0, X1, run);          // the bit's journey
   const life = 1 - Math.pow(run, 1.6);
   bit.position.set(x, 24, 0); bit.scale.setScalar(0.35 + 0.65 * life);
-  bit.material.color.copy(dead).lerp(hot, life); glow.material.opacity = life; bit.visible = t > 1.2;
-  const a = easeInOut(span(t, 1.0, 6.5));                         // camera: start close on the chip, pull back to the whole metre
+  bit.material.color.copy(dead).lerp(hot, life); glow.material.opacity = life; bit.visible = t > 0.7;
+  const a = easeInOut(span(t, 2.6, 4.6));                         // camera: start close on the chip, pull back to the whole metre
   cam.position.set(lerp(X0 - 40, -10, a), lerp(250, 760, a), lerp(430, 1230, a));
   cam.lookAt(lerp(X0 + 20, -20, a), 0, lerp(10, 90, a)); cam.updateMatrixWorld();
-  const s = easeOut(span(t, 7.8, 0.4));
+  const s = easeOut(span(t, 7.3, 0.4));
   stop.scale.y = Math.max(0.001, s); stop.position.y = 40 * s; stopTag.el.style.opacity = s; stopTag.place(cam);
   marks.forEach((m, i) => { m.place(cam); m.el.style.opacity = a > 0.55 ? 1 : 0; });
-  sub.style.opacity = easeOut(span(t, 8.3, 0.6));
+  sub.style.opacity = easeOut(span(t, 7.7, 0.6));
   renderer.render(scene, cam);
 };
 window.renderFrame(0); window.READY = true;

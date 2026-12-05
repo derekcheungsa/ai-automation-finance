@@ -1,0 +1,38 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script>
+<style>
+.l{position:absolute;left:150px;opacity:0;white-space:nowrap}
+#d{top:150px;font-size:44px;color:#7d7365;letter-spacing:2px}
+#a{top:250px;font-size:120px;font-weight:700}
+#b{top:420px;font-size:170px;font-weight:700;color:#2c5a99}
+#c{top:640px;font-size:120px;font-weight:700}
+#e{top:330px;font-size:76px;max-width:1500px;white-space:normal;line-height:1.2}
+#f{top:600px;font-size:230px;font-weight:700}
+#f span{background:#f6c445;padding:0 40px;box-shadow:0 0 90px 40px #f6c44588}
+#note{position:absolute;right:110px;top:84px;font-size:26px;color:#7d7365}
+</style></head><body>
+<canvas id="cv" width="1920" height="1080" style="position:absolute;left:0;top:0"></canvas>
+<div id="note">Education from public sources, not investment advice.</div>
+<div class="l" id="d">MARCH 2026</div>
+<div class="l" id="a">NVIDIA put</div>
+<div class="l" id="b">$2 billion</div>
+<div class="l" id="c">into Coherent.</div>
+<div class="l" id="e">Coherent makes something silicon is terrible at.</div>
+<div class="l" id="f"><span>Light.</span></div>
+<div id="foot">Source: NVIDIA and Coherent announcement, 2 March 2026.</div>
+<script type="module">
+// Cold open, first shot: the two-billion-dollar fact, then what Coherent makes. Cut to the narration's word timings.
+import { W, paperTexture, installCSS, easeOut, span } from '../lib/style.js';
+installCSS();
+document.getElementById('cv').getContext('2d').drawImage(paperTexture(2048, 5).image, 0, 0, W, W);
+const $ = id => document.getElementById(id);
+const show = (id, t, on, off = 99) => { const a = easeOut(span(t, on, 0.3)) * (1 - span(t, off, 0.3)); $(id).style.opacity = a; $(id).style.transform = `translateY(${(1 - easeOut(span(t, on, 0.4))) * 24}px)`; };
+window.DURATION = 12.3;
+window.renderFrame = (t) => {
+  show('d', t, 0.2, 7.9); show('a', t, 1.8, 7.9); show('b', t, 4.7, 7.9); show('c', t, 6.1, 7.9);
+  show('e', t, 8.2); show('f', t, 11.3);
+  $('note').style.opacity = 1 - span(t, 3.0, 0.5);
+};
+window.renderFrame(0); window.READY = true;
+</script></body></html>

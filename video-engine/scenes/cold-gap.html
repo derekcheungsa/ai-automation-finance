@@ -17,9 +17,9 @@ const RATIO = 60000, BASE = 850, FULL = 560, MAXZ = 4200;
 const zoomEl = document.getElementById('zoom'), sub = document.getElementById('sub');
 const bars = [{ x: 520, w: 260, col: C.light, name: 'a crystal that glows', small: 'gallium arsenide', h: 1 }, { x: 1140, w: 260, col: C.metal, name: 'silicon', small: '', h: 1 / RATIO }];
 
-window.DURATION = 10;
+window.DURATION = 6.8;   // narration 22.9 s to 29.7 s
 window.renderFrame = (t) => {
-  const z = Math.pow(MAXZ, easeInOut(span(t, 2.2, 5.2)));
+  const z = Math.pow(MAXZ, easeInOut(span(t, 1.6, 3.6)));
   g.drawImage(paper, 0, 0, W, W, 0, 0, W, W);
   // Guide lines at each tenth of the tall bar, sweeping upward as we zoom.
   g.font = '26px Georgia'; g.textAlign = 'left';
@@ -29,7 +29,7 @@ window.renderFrame = (t) => {
     g.fillStyle = C.inkSoft; g.fillText(k ? '1/' + Math.pow(10, k).toLocaleString('en-US') : 'full height', 1500, y + 9);
   }
   for (const b of bars) {
-    const grow = easeOut(span(t, 0.4, 1.2)), h = FULL * z * b.h * grow, top = Math.max(250, BASE - h);
+    const grow = easeOut(span(t, 0.2, 0.9)), h = FULL * z * b.h * grow, top = Math.max(250, BASE - h);
     if (h >= 0.6) { g.fillStyle = b.col; g.fillRect(b.x, top, b.w, BASE - top); g.strokeStyle = C.ink; g.lineWidth = 3; g.strokeRect(b.x, top, b.w, BASE - top + 2); }
     if (BASE - h < 250) { g.fillStyle = C.paper; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(b.x - 4 + i * 45, 248); g.lineTo(b.x + 20 + i * 45, 268); g.lineTo(b.x + 42 + i * 45, 248); g.fill(); } }  // torn top: the bar runs off the page
     g.fillStyle = C.ink; g.textAlign = 'center'; g.font = '700 40px Georgia'; g.fillText(b.name, b.x + b.w / 2, BASE + 62);
@@ -37,7 +37,7 @@ window.renderFrame = (t) => {
   }
   g.strokeStyle = C.ink; g.lineWidth = 4; g.beginPath(); g.moveTo(400, BASE); g.lineTo(1500, BASE); g.stroke();
   zoomEl.textContent = z > 1.05 ? 'zoom ×' + Math.round(z).toLocaleString('en-US') : '';
-  sub.style.opacity = easeOut(span(t, 7.8, 0.6));
+  sub.style.opacity = easeOut(span(t, 4.4, 0.5));
 };
 window.renderFrame(0); window.READY = true;
 </script></body></html>

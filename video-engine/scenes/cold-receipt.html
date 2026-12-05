@@ -1,10 +1,12 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
 <script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script>
-<style>#head{max-width:760px;line-height:1.08}#sub{top:270px;max-width:760px}</style>
+<style>#head{max-width:760px;line-height:1.08}#sub{top:270px;max-width:760px}.q{position:absolute;left:110px;max-width:800px;font-size:58px;line-height:1.15;opacity:0}#q1{top:420px}#q2{top:560px;color:#d5352b}</style>
 </head><body>
 <div id="head">One share of Coherent, last quarter.</div>
 <div id="sub">Earned $2.09. Burned $4.30.</div>
+<div id="q1" class="q">1. Why can't silicon do this?</div>
+<div id="q2" class="q">2. If this part is so scarce, where's the money?</div>
 <div id="foot">Sources: Coherent first-quarter fiscal 2027 release, 4 Nov 2026; broker daily closing prices.</div>
 <script type="module">
 // Cold open: a receipt for one share. Earnings print in green, cash burn in red, then the four falls after earnings reports.
@@ -24,39 +26,40 @@ const dash = (y, a) => { g.globalAlpha = a; g.strokeStyle = C.inkSoft; g.lineWid
 function draw(t) {
   const on = (t0) => span(t, t0, 0.25);
   g.fillStyle = C.white; g.fillRect(0, 0, cv.width, cv.height);
-  text('COHERENT CORP', 720, 170, 84, C.ink, 'center', true, on(1.2));
-  text('1 share of COHR', 720, 250, 50, C.ink, 'center', false, on(1.5));
-  text('quarter ended Sept 2026', 720, 312, 44, C.inkSoft, 'center', false, on(1.7));
-  dash(370, on(1.9));
-  text('EARNED', 90, 500, 62, C.ink, 'left', false, on(2.5));
-  text('+$2.09', 1350, 508, 112, C.green, 'right', true, on(2.8));
-  text('adjusted; official (GAAP) $1.90', 1350, 572, 38, C.inkSoft, 'right', false, on(3.2));
-  dash(640, on(4.6));
-  if (t > 12) { g.fillStyle = C.red; g.globalAlpha = 0.07 + 0.07 * Math.sin((t - 12) * 5); g.fillRect(60, 670, 1320, 390); g.globalAlpha = 1; }
-  text('CASH FROM THE BUSINESS', 90, 750, 52, C.ink, 'left', false, on(5.0));
-  text('MINUS FACTORY SPENDING', 90, 812, 52, C.ink, 'left', false, on(5.3));
-  text('−$4.30', 1350, 950, 132, C.red, 'right', true, on(5.9));
-  text('(−$92.7M − $775.5M) ÷ 202.0M shares', 1350, 1020, 38, C.inkSoft, 'right', false, on(6.4));
-  dash(1100, on(8.4));
-  text('SHARE PRICE, DAY AFTER EACH', 90, 1200, 48, C.ink, 'left', false, on(8.7));
-  text('OF THE LAST 4 EARNINGS REPORTS', 90, 1258, 48, C.ink, 'left', false, on(8.9));
-  g.globalAlpha = on(9.1); g.fillStyle = C.ink; g.fillRect(90, 1330, 1260, 4); g.globalAlpha = 1;
+  text('COHERENT CORP', 720, 170, 84, C.ink, 'center', true, on(0.5));
+  text('1 share of COHR', 720, 250, 50, C.ink, 'center', false, on(0.7));
+  text('quarter ended Sept 2026', 720, 312, 44, C.inkSoft, 'center', false, on(0.8));
+  dash(370, on(0.9));
+  text('EARNED', 90, 500, 62, C.ink, 'left', false, on(1.2));
+  text('+$2.09', 1350, 508, 112, C.green, 'right', true, on(1.4));
+  text('adjusted; official (GAAP) $1.90', 1350, 572, 38, C.inkSoft, 'right', false, on(2.2));
+  dash(640, on(3.9));
+  if (t > 12.5 && t < 15.2) { g.fillStyle = C.red; g.globalAlpha = 0.07 + 0.07 * Math.sin((t - 12.5) * 5); g.fillRect(60, 670, 1320, 390); g.globalAlpha = 1; }
+  text('CASH FROM THE BUSINESS', 90, 750, 52, C.ink, 'left', false, on(4.2));
+  text('MINUS FACTORY SPENDING', 90, 812, 52, C.ink, 'left', false, on(4.5));
+  text('−$4.30', 1350, 950, 132, C.red, 'right', true, on(5.3));
+  text('(−$92.7M − $775.5M) ÷ 202.0M shares', 1350, 1020, 38, C.inkSoft, 'right', false, on(6.1));
+  dash(1100, on(8.0));
+  text('SHARE PRICE, DAY AFTER EACH', 90, 1200, 48, C.ink, 'left', false, on(8.3));
+  text('OF THE LAST 4 EARNINGS REPORTS', 90, 1258, 48, C.ink, 'left', false, on(8.5));
+  g.globalAlpha = on(8.7); g.fillStyle = C.ink; g.fillRect(90, 1330, 1260, 4); g.globalAlpha = 1;
   FALLS.forEach((f, i) => {
-    const grow = easeOut(span(t, 9.4 + i * 0.6, 0.5)), x = 150 + i * 310, h = f * 42 * grow;
+    const grow = easeOut(span(t, 9.2 + i * 0.6, 0.5)), x = 150 + i * 310, h = f * 42 * grow;
     g.fillStyle = C.red; g.fillRect(x, 1334, 210, h);
     text('−' + f.toFixed(1) + '%', x + 105, 1334 + h + 70, 60, C.red, 'center', true, grow);
   });
-  dash(2180, on(11.6)); text('* * *', 720, 2280, 56, C.inkSoft, 'center', false, on(11.6));
+  dash(2180, on(11.8)); text('* * *', 720, 2280, 56, C.inkSoft, 'center', false, on(11.8));
   tex.needsUpdate = true;
 }
-const sub = document.getElementById('sub');
-window.DURATION = 16;
+const sub = document.getElementById('sub'), q1 = document.getElementById('q1'), q2 = document.getElementById('q2');
+window.DURATION = 21;   // narration 29.7 s to 50.7 s
 window.renderFrame = (t) => {
   draw(t);
   const drop = easeOut(span(t, 0.2, 0.8)); slip.position.set(270, 1 + (1 - drop) * 500, 10); slip.visible = drop > 0;
   const a = easeInOut(t / window.DURATION);
   cam.position.set(lerp(40, 60, a), lerp(1560, 1500, a), lerp(330, 290, a)); cam.lookAt(lerp(40, 60, a), 0, 0); cam.updateMatrixWorld();
-  sub.style.opacity = easeOut(span(t, 6.6, 0.6));
+  sub.style.opacity = easeOut(span(t, 6.0, 0.6)) * (1 - span(t, 14.6, 0.5));
+  q1.style.opacity = easeOut(span(t, 16.4, 0.5)); q2.style.opacity = easeOut(span(t, 18.2, 0.5));
   renderer.render(scene, cam);
 };
 window.renderFrame(0); window.READY = true;
