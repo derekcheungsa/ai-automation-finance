@@ -4,6 +4,8 @@
 // on screen; when it matches the previous frame the previous picture is reused instead of captured again.
 //   -j N       split the scene into N parts rendered at the same time (default 4), then joined
 //   --frames   save only these frames as PNG stills into out/<name>/, for checking
+//   --gpu      draw on the graphics card (Windows PC); add --channel chrome to use installed Google Chrome
+//   --device   print the graphics device in use and exit
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), { spawn, execFileSync } = require('child_process');
 
@@ -11,6 +13,7 @@ const args = process.argv.slice(2), scene = args.find(a => a.endsWith('.html'));
 if (!scene) { console.error('usage: node render.cjs scenes/<name>.html [-j 4] [--frames a,b,c] [--fps 30]'); process.exit(1); }
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const FPS = Number(opt('--fps') || 30), JOBS = Number(opt('-j') || 4);
+const GPU = args.includes('--gpu');
 const only = opt('--frames') ? opt('--frames').split(',').map(Number) : null;
 const part = opt('--part') ? opt('--part').split('-').map(Number) : null;      // internal: frames a..b-1 -> --out file
 const name = path.basename(scene, '.html'), outDir = path.join(__dirname, 'out'), framesDir = path.join(outDir, name);
@@ -22,7 +25,10 @@ async function openScene() {
     fs.readFile(f, (err, data) => { if (err) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(data); });
   });
   await new Promise(r => server.listen(0, r));
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  // --gpu draws on the machine's graphics card (for a PC with one); without it Chromium draws in software.
+  const browser = await chromium.launch(GPU
+    ? { channel: opt('--channel') || undefined, args: ['--headless=new', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu'] }
+    : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   page.on('pageerror', e => console.error('[page error]', e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/${scene.replace(/\\/g, '/')}`);
@@ -34,6 +40,11 @@ async function openScene() {
 (async () => {
   fs.mkdirSync(outDir, { recursive: true });
   const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(1);
+  if (args.includes('--device')) {                              // print which graphics device the browser is drawing with
+    const s = await openScene();
+    console.log(await s.page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'); const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; }));
+    await s.close(); return;
+  }
   if (only) {                                                   // stills for checking
     fs.mkdirSync(framesDir, { recursive: true });
     const s = await openScene();
@@ -58,7 +69,7 @@ async function openScene() {
   const n = Math.max(1, Math.min(JOBS, Math.ceil(total / 30))), step = Math.ceil(total / n), parts = [];
   for (let i = 0; i < n; i++) parts.push([i * step, Math.min(total, (i + 1) * step), path.join(outDir, `${name}.part${i}.mp4`)]);
   const logs = await Promise.all(parts.map(([a, b, out]) => new Promise((res, rej) => {
-    let log = ''; const c = spawn(process.execPath, [__filename, scene, '--fps', String(FPS), '--part', `${a}-${b}`, '--out', out]);
+    let log = ''; const c = spawn(process.execPath, [__filename, scene, '--fps', String(FPS), '--part', `${a}-${b}`, '--out', out, ...(GPU ? ['--gpu'] : []), ...(opt('--channel') ? ['--channel', opt('--channel')] : [])]);
     c.stdout.on('data', d => { log += d; }); c.stderr.on('data', d => { const s = String(d); if (!/GL Driver|GPU stall/i.test(s)) log += s; });
     c.on('close', code => code ? rej(new Error(log)) : res(log.trim()));
   })));
