@@ -42,14 +42,17 @@ export function paperTexture(size = 2048, seed = 7) {
 export function makeStage({ fov = 30, tableSize = 4200, shadowSpan = 700 } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(W, H); renderer.setPixelRatio(1);
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;   // measured about 6x faster per frame than 4096 VSM in software, near-identical look
   renderer.toneMapping = THREE.NoToneMapping;
   document.body.appendChild(renderer.domElement);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(C.paper);
   const cam = new THREE.PerspectiveCamera(fov, W / H, 1, 8000);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xcbbd9f, 1.35));
   const sun = new THREE.DirectionalLight(0xfff4e0, 2.4); sun.position.set(-620, 520, 200); sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 9; sun.shadow.blurSamples = 16; sun.shadow.bias = -0.0004;
+  const q = (typeof window !== 'undefined' && window.__Q) || {};   // quality overrides, used for benchmarking
+  const sm = q.shadowMap || 2048; sun.shadow.mapSize.set(sm, sm); sun.shadow.radius = q.radius || 9; sun.shadow.blurSamples = q.blur || 16;
+  if (q.shadowType) renderer.shadowMap.type = THREE[q.shadowType];
+  if (q.noShadow) renderer.shadowMap.enabled = false; sun.shadow.bias = -0.0004;
   Object.assign(sun.shadow.camera, { left: -shadowSpan, right: shadowSpan, top: shadowSpan, bottom: -shadowSpan, near: 10, far: 2400 });
   scene.add(sun);
   const tex = paperTexture();   // one sheet across the whole table, so no tile seams

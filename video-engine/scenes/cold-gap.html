@@ -39,5 +39,6 @@ window.renderFrame = (t) => {
   zoomEl.textContent = z > 1.05 ? 'zoom ×' + Math.round(z).toLocaleString('en-US') : '';
   sub.style.opacity = easeOut(span(t, 4.4, 0.5));
 };
+window.frameKey = (t) => [Math.pow(MAXZ, easeInOut(span(t, 1.6, 3.6))).toFixed(4), easeOut(span(t, 0.2, 0.9)).toFixed(4), sub.style.opacity].join('|');
 window.renderFrame(0); window.READY = true;
 </script></body></html>

@@ -1,43 +1,70 @@
-// Usage: node render.cjs scenes/<name>.html [--frames 0,120,269] [--range 0-300] [--fps 30]
-// Serves this folder locally, steps the scene's clock one frame at a time, and writes out/<name>.mp4.
-// A scene page must set window.DURATION (seconds), window.renderFrame(t) and window.READY = true.
+// Usage: node render.cjs scenes/<name>.html [-j 4] [--frames 0,120,269] [--fps 30]
+// Renders a scene page to out/<name>.mp4, frame-exact. The page must expose window.DURATION (seconds),
+// window.renderFrame(t) and window.READY. It may also expose window.frameKey(t): a string describing what is
+// on screen; when it matches the previous frame the previous picture is reused instead of captured again.
+//   -j N       split the scene into N parts rendered at the same time (default 4), then joined
+//   --frames   save only these frames as PNG stills into out/<name>/, for checking
 const { chromium } = require('playwright');
-const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
-const { execFileSync } = require('node:child_process');
-const args = process.argv.slice(2), scene = args[0];
-if (!scene) { console.error('usage: node render.cjs scenes/<name>.html [--frames a,b,c] [--fps 30]'); process.exit(1); }
-const opt = k => { const i = args.indexOf(k); return i > -1 ? args[i + 1] : null; };
-const FPS = Number(opt('--fps') || 30), only = opt('--frames') ? opt('--frames').split(',').map(Number) : null;
-const range = opt('--range') ? opt('--range').split('-').map(Number) : null;   // --range a-b renders frames a..b-1 and keeps the rest
-const name = path.basename(scene, '.html'), framesDir = path.join(__dirname, 'out', name);
-if (!range) fs.rmSync(framesDir, { recursive: true, force: true });
-fs.mkdirSync(framesDir, { recursive: true });
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
-const server = http.createServer((req, res) => {
-  const file = path.join(__dirname, path.normalize(decodeURIComponent(req.url.split('?')[0])));
-  if (!file.startsWith(__dirname) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
-  res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
-});
-server.listen(0, '127.0.0.1', async () => {
-  const port = server.address().port;
+const http = require('http'), fs = require('fs'), path = require('path'), { spawn, execFileSync } = require('child_process');
+
+const args = process.argv.slice(2), scene = args.find(a => a.endsWith('.html'));
+if (!scene) { console.error('usage: node render.cjs scenes/<name>.html [-j 4] [--frames a,b,c] [--fps 30]'); process.exit(1); }
+const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
+const FPS = Number(opt('--fps') || 30), JOBS = Number(opt('-j') || 4);
+const only = opt('--frames') ? opt('--frames').split(',').map(Number) : null;
+const part = opt('--part') ? opt('--part').split('-').map(Number) : null;      // internal: frames a..b-1 -> --out file
+const name = path.basename(scene, '.html'), outDir = path.join(__dirname, 'out'), framesDir = path.join(outDir, name);
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
+
+async function openScene() {
+  const server = http.createServer((req, res) => {
+    const f = path.join(__dirname, decodeURIComponent(req.url.split('?')[0]));
+    fs.readFile(f, (err, data) => { if (err) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(data); });
+  });
+  await new Promise(r => server.listen(0, r));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
-  page.on('pageerror', e => console.log('[pageerror]', e.message));
-  page.on('console', m => { if (m.type() === 'error') console.log('[page]', m.text()); });
-  await page.goto(`http://127.0.0.1:${port}/${scene}`);
+  page.on('pageerror', e => console.error('[page error]', e.message));
+  await page.goto(`http://127.0.0.1:${server.address().port}/${scene.replace(/\\/g, '/')}`);
   await page.waitForFunction('window.READY === true', null, { timeout: 60000 });
-  const total = Math.round((await page.evaluate('window.DURATION')) * FPS), t0 = Date.now();
-  for (let f = 0; f < total; f++) {
-    if (only && !only.includes(f)) continue;
-    if (range && (f < range[0] || f >= range[1])) continue;
-    await page.evaluate(t => window.renderFrame(t), f / FPS);
-    await page.screenshot({ path: path.join(framesDir, `f${String(f).padStart(5, '0')}.png`) });
+  const total = Math.round((await page.evaluate('window.DURATION')) * FPS);
+  return { page, total, close: async () => { await browser.close(); server.close(); } };
+}
+
+(async () => {
+  fs.mkdirSync(outDir, { recursive: true });
+  const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(1);
+  if (only) {                                                   // stills for checking
+    fs.mkdirSync(framesDir, { recursive: true });
+    const s = await openScene();
+    for (const f of only) { await s.page.evaluate(t => window.renderFrame(t), f / FPS); await s.page.screenshot({ path: path.join(framesDir, `f${String(f).padStart(5, '0')}.png`) }); }
+    await s.close(); console.log(`${only.length} still(s) in ${secs()}s -> ${path.relative(process.cwd(), framesDir)}`); return;
   }
-  await browser.close(); server.close();
-  console.log(`${only ? only.length : total} frame(s) in ${((Date.now() - t0) / 1000).toFixed(1)}s -> ${path.relative(process.cwd(), framesDir)}`);
-  if (!only && !range) {
-    const mp4 = path.join(__dirname, 'out', `${name}.mp4`);
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(framesDir, 'f%05d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', mp4]);
-    console.log('video ->', path.relative(process.cwd(), mp4));
+  if (part) {                                                   // one worker: capture a range straight into the encoder
+    const s = await openScene();
+    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-vcodec', 'mjpeg', '-i', '-',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', opt('--out')], { stdio: ['pipe', 'inherit', 'inherit'] });
+    let prevKey = null, prev = null, shot = 0;
+    for (let f = part[0]; f < part[1]; f++) {
+      const key = await s.page.evaluate(t => { window.renderFrame(t); return window.frameKey ? String(window.frameKey(t)) : null; }, f / FPS);
+      if (key === null || key !== prevKey || !prev) { prev = await s.page.screenshot({ type: 'jpeg', quality: 95 }); shot++; }
+      prevKey = key;
+      if (!ff.stdin.write(prev)) await new Promise(r => ff.stdin.once('drain', r));
+    }
+    ff.stdin.end(); await new Promise(r => ff.on('close', r)); await s.close();
+    console.log(`part ${part[0]}-${part[1]}: ${shot} captured of ${part[1] - part[0]}`); return;
   }
-});
+  const probe = await openScene(), total = probe.total; await probe.close();   // split into parts and run them together
+  const n = Math.max(1, Math.min(JOBS, Math.ceil(total / 30))), step = Math.ceil(total / n), parts = [];
+  for (let i = 0; i < n; i++) parts.push([i * step, Math.min(total, (i + 1) * step), path.join(outDir, `${name}.part${i}.mp4`)]);
+  const logs = await Promise.all(parts.map(([a, b, out]) => new Promise((res, rej) => {
+    let log = ''; const c = spawn(process.execPath, [__filename, scene, '--fps', String(FPS), '--part', `${a}-${b}`, '--out', out]);
+    c.stdout.on('data', d => { log += d; }); c.stderr.on('data', d => { const s = String(d); if (!/GL Driver|GPU stall/i.test(s)) log += s; });
+    c.on('close', code => code ? rej(new Error(log)) : res(log.trim()));
+  })));
+  const list = path.join(outDir, `${name}.parts.txt`), mp4 = path.join(outDir, `${name}.mp4`);
+  fs.writeFileSync(list, parts.map(p => `file '${path.basename(p[2])}'`).join('\n'));
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-i', list, '-c', 'copy', mp4]);
+  parts.forEach(p => fs.rmSync(p[2])); fs.rmSync(list);
+  console.log(logs.join('\n')); console.log(`${total} frames in ${secs()}s -> ${path.relative(process.cwd(), mp4)}`);
+})().catch(e => { console.error(e.message || e); process.exit(1); });

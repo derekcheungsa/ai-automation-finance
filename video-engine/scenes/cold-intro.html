@@ -34,5 +34,6 @@ window.renderFrame = (t) => {
   show('e', t, 8.2); show('f', t, 11.3);
   $('note').style.opacity = 1 - span(t, 3.0, 0.5);
 };
+window.frameKey = () => ['d', 'a', 'b', 'c', 'e', 'f', 'note'].map(id => $(id).style.opacity + $(id).style.transform).join('|');
 window.renderFrame(0); window.READY = true;
 </script></body></html>
